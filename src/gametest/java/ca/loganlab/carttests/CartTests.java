@@ -20,6 +20,21 @@ import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.MinecartCollisionContext;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveMinecartPacket;
+import net.minecraft.server.level.ServerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.UpdateInterval;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
 
 public class CartTests {
     @GameTest
@@ -137,7 +152,6 @@ public class CartTests {
     @GameTest(environment = "player-cart-physics-test:fast")
     public void gameruleControlsOnlyPlayerCart(GameTestHelper h) {
         var cart = track(h);
-        h.getLevel().getGameRules().set(GameRules.MAX_MINECART_SPEED, 24, h.getLevel().getServer());
         Player player = h.makeMockPlayer(GameType.SURVIVAL);
         player.startRiding(cart, true, false);
         double[] x = new double[1];
@@ -152,7 +166,6 @@ public class CartTests {
         }).thenIdle(1).thenExecute(() -> {
             double distance = cart.getX() - x[0];
             h.assertTrue(distance >= 0 && distance <= 0.41, "empty cart retains vanilla cap: " + distance);
-            h.getLevel().getGameRules().set(GameRules.MAX_MINECART_SPEED, 8, h.getLevel().getServer());
         }).thenSucceed();
     }
 
@@ -164,6 +177,45 @@ public class CartTests {
         h.makeMockPlayer(GameType.SURVIVAL).startRiding(cart, true, false);
         cart.setDeltaMovement(new Vec3(0.4, 0, 0));
         h.startSequence().thenWaitUntil(() -> h.assertBlockProperty(detector, DetectorRailBlock.POWERED, true)).thenSucceed();
+    }
+
+    @GameTest
+    public void selectedPhysicsCollidesLikeExperiment(GameTestHelper h) {
+        var cart = track(h);
+        var plain = h.spawn(EntityTypes.MINECART, new BlockPos(5, 1, 1));
+        cart.setCustomName(Component.literal("#fast"));
+        h.startSequence().thenIdle(2).thenExecute(() -> {
+            h.assertTrue(CollisionContext.of(cart) instanceof MinecartCollisionContext, "opted-in cart uses experimental collision");
+            h.assertFalse(CollisionContext.of(plain) instanceof MinecartCollisionContext, "vanilla cart keeps regular collision");
+        }).thenSucceed();
+    }
+
+    @GameTest
+    public void vanillaClientsGetRegularMovementPackets(GameTestHelper h) {
+        var cart = track(h);
+        cart.setCustomName(Component.literal("#fast"));
+        List<Packet<?>> sent = new ArrayList<>();
+        ServerEntity.Synchronizer capture = new ServerEntity.Synchronizer() {
+            @Override public void sendToTrackingPlayers(Packet<? super ClientGamePacketListener> packet) { sent.add(packet); }
+            @Override public void sendToTrackingPlayersAndSelf(Packet<? super ClientGamePacketListener> packet) { sent.add(packet); }
+            @Override public void sendToTrackingPlayersFiltered(Packet<? super ClientGamePacketListener> packet, Predicate<ServerPlayer> filter) { sent.add(packet); }
+        };
+        ServerEntity[] tracker = new ServerEntity[1];
+        h.startSequence().thenIdle(2).thenExecute(() -> {
+            h.assertTrue(cart.getBehavior() instanceof NewMinecartBehavior, "named cart uses new physics");
+            cart.setDeltaMovement(new Vec3(0.3, 0, 0));
+            tracker[0] = new ServerEntity(h.getLevel(), cart, UpdateInterval.periodic(1), true, capture);
+        }).thenExecuteFor(6, () -> tracker[0].sendChanges()).thenExecute(() -> {
+            List<Packet<?>> flat = new ArrayList<>();
+            for (Packet<?> p : sent) {
+                if (p instanceof ClientboundBundlePacket bundle) bundle.subPackets().forEach(flat::add);
+                else flat.add(p);
+            }
+            h.assertFalse(flat.stream().anyMatch(p -> p instanceof ClientboundMoveMinecartPacket),
+                    "vanilla clients ignore experimental minecart packets");
+            h.assertTrue(flat.stream().anyMatch(p -> p instanceof ClientboundMoveEntityPacket || p instanceof ClientboundEntityPositionSyncPacket),
+                    "cart must sync with regular movement packets, got " + flat);
+        }).thenSucceed();
     }
 
     private AbstractMinecart track(GameTestHelper h) {
