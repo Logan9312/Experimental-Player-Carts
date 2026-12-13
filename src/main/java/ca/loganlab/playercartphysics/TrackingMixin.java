@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class TrackingMixin {
     @Definition(id = "AbstractMinecart", type = AbstractMinecart.class)
     @Expression("? instanceof AbstractMinecart")
-    @WrapOperation(method = "sendChanges", at = @At("MIXINEXTRAS:EXPRESSION"))
+    @WrapOperation(method = "sendChanges", at = @At("MIXINEXTRAS:EXPRESSION"), allow = 1)
     private boolean useVanillaClientPackets(Object entity, Operation<Boolean> original) {
         // Clients choose their controller from the world flag, not the passenger.
         return original.call(entity) && AbstractMinecart.useExperimentalMovement(((AbstractMinecart) entity).level());

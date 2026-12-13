@@ -11,4 +11,7 @@ keep vanilla mechanics.
 
 That sets the limit to 24 blocks per second; the default is 8.
 
+It only loads on dedicated servers, not in singleplayer or LAN worlds. Players
+don't need to install anything.
+
 Build and run the tests with Java 25: `./gradlew build`.

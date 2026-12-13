@@ -24,8 +24,8 @@ abstract class CartMixin {
         AbstractMinecart cart = (AbstractMinecart) (Object) this;
         // Don't replace other mods' cart subclasses, or override a world-wide experiment.
         if (cart.getClass() != Minecart.class || AbstractMinecart.useExperimentalMovement(cart.level())) return;
-        boolean improved = cart.getFirstPassenger() instanceof Player
-                || cart.getCustomName() != null && "#fast".equals(cart.getCustomName().getString());
+        var name = cart.getCustomName();
+        boolean improved = cart.getFirstPassenger() instanceof Player || name != null && "#fast".equals(name.getString());
         if (improved && behavior instanceof OldMinecartBehavior) {
             NewMinecartBehavior next = new NewMinecartBehavior(cart);
             behavior = next;
@@ -37,8 +37,11 @@ abstract class CartMixin {
     }
 
     // Keep rail lookup, movement and collisions consistent with this tick's controller.
-    @ModifyExpressionValue(method = "*", at = @At(value = "INVOKE", target =
-            "Lnet/minecraft/world/entity/vehicle/minecart/AbstractMinecart;useExperimentalMovement(Lnet/minecraft/world/level/Level;)Z"))
+    // Fails loudly if an update moves or removes one of these five checks.
+    @ModifyExpressionValue(method = {"getCurrentBlockPosOrRailBelow", "move", "applyEffectsFromBlocks", "pushOtherMinecart"},
+            at = @At(value = "INVOKE", target =
+            "Lnet/minecraft/world/entity/vehicle/minecart/AbstractMinecart;useExperimentalMovement(Lnet/minecraft/world/level/Level;)Z"),
+            require = 5, allow = 5)
     private boolean useSelectedPhysics(boolean original) {
         return original || behavior instanceof NewMinecartBehavior;
     }
