@@ -15,7 +15,7 @@ abstract class TrackingMixin {
     @Expression("? instanceof AbstractMinecart")
     @WrapOperation(method = "sendChanges", at = @At("MIXINEXTRAS:EXPRESSION"), allow = 1)
     private boolean useVanillaClientPackets(Object entity, Operation<Boolean> original) {
-        // Clients choose their controller from the world flag, not the passenger.
+        // Vanilla clients choose their controller from the world flag.
         return original.call(entity) && AbstractMinecart.useExperimentalMovement(((AbstractMinecart) entity).level());
     }
 }

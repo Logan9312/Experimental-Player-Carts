@@ -43,7 +43,6 @@ public class CartTests {
         ItemStack item = new ItemStack(Items.MINECART);
         item.set(DataComponents.CUSTOM_NAME, Component.literal("#fast"));
         var pos = h.absolutePos(new BlockPos(1, 1, 1));
-        // MinecartItem and dispensers both use this factory to transfer item components.
         var cart = AbstractMinecart.createMinecart(h.getLevel(), pos.getX() + 0.5, pos.getY(),
                 pos.getZ() + 0.5, EntitySpawnReason.DISPENSER, item, null);
         h.assertTrue(cart != null && cart.getCustomName() != null

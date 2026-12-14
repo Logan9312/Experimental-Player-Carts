@@ -7,8 +7,7 @@ permissions:
   contents: read
 jobs:
   test:
-    # Shared LoganLab runners; pull requests from forks use GitHub-hosted runners.
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","X64","loganlab"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
