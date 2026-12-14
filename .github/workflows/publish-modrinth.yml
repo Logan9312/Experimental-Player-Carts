@@ -1,25 +1,37 @@
-# Publishes the mod to Modrinth when main has a version Modrinth doesn't have yet.
-# To release: bump `version` in build.gradle and merge to main. Pushes that keep
-# the same version build and test, then skip publishing.
 name: Publish to Modrinth
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: publish-modrinth
-  cancel-in-progress: false
 
 env:
   MODRINTH_PROJECT: experimental-player-carts
 
 jobs:
+  check-merge:
+    if: github.repository == 'Logan9312/Experimental-Player-Carts' && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      merged: ${{ steps.pr.outputs.merged }}
+    steps:
+      - name: Check that this commit merged a PR into main
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq "any(.[]; .merged_at != null and .base.ref == \"main\" and .merge_commit_sha == \"$GITHUB_SHA\")")
+          echo "merged=$merged" >> "$GITHUB_OUTPUT"
+
   publish:
+    needs: check-merge
+    if: needs.check-merge.outputs.merged == 'true'
+    concurrency: publish-modrinth
     runs-on: [self-hosted, Linux, X64, loganlab]
     timeout-minutes: 30
     steps:
@@ -61,7 +73,6 @@ jobs:
             echo "::error::Add a MODRINTH_TOKEN repository secret (scopes: Read projects, Read versions, Create versions)."
             exit 1
           fi
-          # Authenticated, so this also works while the project is a draft.
           api() { curl -fsS -A "Logan9312/Experimental-Player-Carts publish workflow" -H "Authorization: $MODRINTH_TOKEN" "https://api.modrinth.com/v2/$1"; }
           project_id="$(api "project/$MODRINTH_PROJECT" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
           echo "project_id=$project_id" >> "$GITHUB_OUTPUT"
@@ -80,7 +91,6 @@ jobs:
           VERSION: ${{ steps.mod.outputs.version }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          # Use the GitHub release notes for this version if there are any.
           if ! gh release view "v$VERSION" --json body --jq .body > "$RUNNER_TEMP/changelog.md" 2>/dev/null || [[ ! -s "$RUNNER_TEMP/changelog.md" ]]; then
             printf '%s\n' "${COMMIT_MESSAGE:-Experimental Player Carts $VERSION}" > "$RUNNER_TEMP/changelog.md"
           fi
@@ -98,5 +108,5 @@ jobs:
           game-versions: ${{ steps.mod.outputs.game_versions }}
           loaders: fabric
           changelog-file: ${{ runner.temp }}/changelog.md
-          # fabric.mod.json "breaks" the fastcarts mod, which isn't on Modrinth.
+          # fastcarts is absent from Modrinth.
           dependencies: fastcarts(incompatible)#(ignore)
