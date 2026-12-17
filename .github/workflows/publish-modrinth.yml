@@ -61,7 +61,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"jar={jars[0]}\n")
               out.write(f"version={version}\n")
-              out.write(f"game_versions={','.join(game_versions)}\n")
+              out.write("game_versions<<EOV\n" + "\n".join(game_versions) + "\nEOV\n")
           print(f"{jars[0]}: version {version}, Minecraft {game_versions}")
           EOF
 
