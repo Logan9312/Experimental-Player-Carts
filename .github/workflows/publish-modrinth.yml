@@ -105,6 +105,7 @@ jobs:
         with:
           modrinth-id: ${{ steps.modrinth.outputs.project_id }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-unfeature-mode: none
           files: ${{ steps.mod.outputs.jar }}
           name: Experimental Player Carts ${{ steps.mod.outputs.version }}
           version: ${{ steps.mod.outputs.version }}
