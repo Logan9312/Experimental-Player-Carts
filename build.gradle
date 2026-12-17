@@ -2,13 +2,13 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.19.7'
 }
 
-version = '0.1.5'
+version = '0.1.6'
 group = 'ca.loganlab'
 
 dependencies {
-    minecraft 'com.mojang:minecraft:26.4'
+    minecraft "com.mojang:minecraft:${providers.gradleProperty('minecraft_version').getOrElse('26.4.1')}"
     implementation 'net.fabricmc:fabric-loader:0.20.1'
-    implementation 'net.fabricmc.fabric-api:fabric-api:0.169.3+26.4'
+    implementation 'net.fabricmc.fabric-api:fabric-api:0.169.5+26.4.1'
 }
 
 java {

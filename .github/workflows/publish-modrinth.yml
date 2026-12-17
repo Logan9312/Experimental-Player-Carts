@@ -57,8 +57,7 @@ jobs:
               raise SystemExit(f"Expected one mod jar in build/libs, found {jars}")
           meta = json.loads(zipfile.ZipFile(jars[0]).read("fabric.mod.json"))
           version = meta["version"]
-          mc = meta["depends"]["minecraft"]
-          game_versions = [mc] if isinstance(mc, str) else mc
+          game_versions = meta["custom"]["player_cart_physics:tested_minecraft"]
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"jar={jars[0]}\n")
               out.write(f"version={version}\n")
